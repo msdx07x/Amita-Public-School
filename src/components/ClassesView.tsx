@@ -253,7 +253,7 @@ export function ClassesView({
       <Modal
         open={modalOpen}
         title={editingClass ? 'Edit Class' : 'Add New Class'}
-        subtitle="Changes are saved locally and immediately queued for encrypted backup."
+        subtitle="Changes are saved and immediately backed up to Telegram in the background."
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSubmit} className="space-y-4">

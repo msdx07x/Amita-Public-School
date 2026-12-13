@@ -14,7 +14,6 @@ import {
   Settings,
   Users,
   Wallet,
-  WifiOff,
   X,
 } from 'lucide-react';
 import type {
@@ -176,31 +175,31 @@ export default function App() {
   async function handleAddClass(input: { name: string; sections: string[] }) {
     const created = await createClassAndBackup(input);
     await refreshData();
-    showToast('success', `Class "${created.name}" added and backup queued.`);
+    showToast('success', `Class "${created.name}" added — sending full backup to Telegram.`);
   }
 
   async function handleEditClass(id: string, input: { name: string; sections: string[] }) {
     const updated = await editClassAndBackup(id, input);
     await refreshData();
-    showToast('success', `Class "${updated.name}" updated and backup queued.`);
+    showToast('success', `Class "${updated.name}" updated — sending full backup to Telegram.`);
   }
 
   async function handleDeleteClass(id: string) {
     const res = await deleteClassAndBackup(id);
     await refreshData();
-    showToast('success', `Class "${res.deletedClassName}" deleted safely and backup queued.`);
+    showToast('success', `Class "${res.deletedClassName}" deleted — sending full backup to Telegram.`);
   }
 
   async function handleAddStudent(input: StudentInput) {
     const stu = await createStudentAndBackup(input);
     await refreshData();
-    showToast('success', `Student "${stu.studentName}" enrolled and backup queued.`);
+    showToast('success', `Student "${stu.studentName}" enrolled — sending full backup to Telegram.`);
   }
 
   async function handleEditStudent(id: string, input: StudentInput) {
     const stu = await editStudentAndBackup(id, input);
     await refreshData();
-    showToast('success', `Updated details for "${stu.studentName}" and backup queued.`);
+    showToast('success', `Updated "${stu.studentName}" — sending full backup to Telegram.`);
   }
 
   async function handleTransferStudent(
@@ -212,7 +211,7 @@ export default function App() {
     await refreshData();
     showToast(
       'success',
-      `Transferred ${res.student.studentName} to ${res.toClassName} and backup queued.`
+      `Transferred ${res.student.studentName} to ${res.toClassName} — sending full backup to Telegram.`
     );
   }
 
@@ -224,7 +223,7 @@ export default function App() {
   }) {
     const res = await saveFeeStructureAndBackup(input);
     await refreshData();
-    showToast('success', `Fee structure saved for ${res.className} and backup queued.`);
+    showToast('success', `Fee structure saved for ${res.className} — sending full backup to Telegram.`);
   }
 
   async function handleCollectFeeWithPassword(
@@ -233,7 +232,7 @@ export default function App() {
   ): Promise<PaymentRecord> {
     const payment = await collectFeeWithPasswordAndBackup(input, collectionPassword);
     await refreshData();
-    showToast('success', `Payment ${payment.transactionId} authorized, saved, and backup queued.`);
+    showToast('success', `Payment ${payment.transactionId} saved — sending full backup to Telegram.`);
     return payment;
   }
 
@@ -244,14 +243,14 @@ export default function App() {
     const updated = await setFeeCollectionPasswordAction(params);
     setSettings(updated);
     await refreshData();
-    showToast('success', 'Fee collection password saved securely.');
+    showToast('success', 'Fee collection password saved — sending full backup to Telegram.');
   }
 
   async function handleSaveSettings(partial: Partial<AppSettings>) {
     const updated = await updateSettingsAndBackup(partial, true);
     setSettings(updated);
     await refreshData();
-    showToast('success', 'Settings saved locally.');
+    showToast('success', 'Settings saved — sending full backup to Telegram.');
   }
 
   function handleDownloadStudentPdf(summary: StudentFeeSummary) {
@@ -292,7 +291,7 @@ export default function App() {
   }
 
   async function handleRetryPendingUploads() {
-    await backupManager.processUploadQueue({ forceRetryFailed: true });
+    await backupManager.retryFailedUploads();
   }
 
   async function handleConfirmRestore(
@@ -320,7 +319,7 @@ export default function App() {
 
   const activeNavMeta = NAV_ITEMS.find((n) => n.id === activeTab) || NAV_ITEMS[0];
   const overallStatus = backupState?.overallStatus || 'Backup Pending';
-  const queuedTotal = (backupState?.pendingCount ?? 0) + (backupState?.failedCount ?? 0);
+  const failedTotal = backupState?.failedCount ?? 0;
 
   function renderBackupStatusIcon(status: typeof overallStatus) {
     if (status === 'Backup Successful') {
@@ -404,9 +403,9 @@ export default function App() {
                   />
                   <span className="truncate">{item.label}</span>
                 </span>
-                {item.id === 'backup-restore' && queuedTotal > 0 && (
+                {item.id === 'backup-restore' && failedTotal > 0 && (
                   <span className="relative z-10 text-xs font-mono tabular-nums font-semibold text-amber-300">
-                    {queuedTotal}
+                    {failedTotal}
                   </span>
                 )}
               </button>
@@ -426,15 +425,11 @@ export default function App() {
               <span className="truncate">{overallStatus}</span>
             </div>
             <p className="text-xs text-slate-400 mt-1 truncate">
-              {backupState && !backupState.online ? (
-                <span className="inline-flex items-center gap-1 text-amber-300">
-                  <WifiOff className="w-3 h-3" /> Offline · {queuedTotal} queued
-                </span>
-              ) : queuedTotal > 0 ? (
-                `${queuedTotal} backup(s) awaiting Telegram`
-              ) : (
-                'IndexedDB · AES-256-GCM'
-              )}
+              {overallStatus === 'Uploading'
+                ? 'Sending full backup to Telegram...'
+                : failedTotal > 0
+                  ? `${failedTotal} failed backup(s) — tap to retry`
+                  : 'Auto Telegram Backup · AES-256'}
             </p>
           </button>
         </div>
@@ -467,12 +462,12 @@ export default function App() {
               type="button"
               onClick={() => handleNavigate('backup-restore')}
               className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
-              title="View automatic Telegram backup queue and logs"
+              title="View automatic Telegram backup history and restore"
             >
               {renderBackupStatusIcon(overallStatus)}
               <span className="hidden sm:inline">{overallStatus}</span>
-              {queuedTotal > 0 && (
-                <span className="font-mono tabular-nums text-amber-700">({queuedTotal})</span>
+              {failedTotal > 0 && (
+                <span className="font-mono tabular-nums text-amber-700">({failedTotal})</span>
               )}
             </button>
 
@@ -498,7 +493,7 @@ export default function App() {
           {loading ? (
             <div className="py-20 flex flex-col items-center justify-center text-slate-500 gap-3">
               <Loader2 className="w-6 h-6 animate-spin text-teal-700" />
-              <p className="text-sm">Opening local offline database...</p>
+              <p className="text-sm">Opening school fee database...</p>
             </div>
           ) : (
             <AnimatePresence mode="wait">

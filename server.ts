@@ -24,17 +24,28 @@ const SIGNING_KEY =
 const TOKEN_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const MAX_BACKUP_BYTES = 25 * 1024 * 1024; // 25 MB
 const VALID_FILENAME_RE =
-  /^SchoolBackup_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(?:-\d{2})?(?:_\d{2})?\.zip\.enc$/;
+  /^SchoolBackup_(?:[A-Za-z0-9_-]{1,48}_)?\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(?:-\d{2})?(?:_\d{2})?\.zip\.enc$/;
 const VALID_CHAT_ID_RE = /^-?\d{5,20}$/;
 
 function getBotToken(): string {
   return (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 }
 
-function redactSecret(text: string): string {
+function sanitizeCaptionLine(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\r\n\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, maxLen);
+}
+
+function redactSecret(text: string, extraSecret?: string): string {
+  let out = text;
   const token = getBotToken();
-  if (!token) return text;
-  return text.split(token).join('[REDACTED]');
+  if (token) {
+    out = out.split(token).join('[REDACTED]');
+  }
+  if (extraSecret && extraSecret.length >= 4) {
+    out = out.split(extraSecret).join('[REDACTED]');
+  }
+  return out;
 }
 
 function signAppToken(): { token: string; expiresInMs: number } {
@@ -260,7 +271,7 @@ export function createApp(): express.Express {
           ok: false,
           code: 'TELEGRAM_NOT_CONFIGURED',
           error:
-            'TELEGRAM_BOT_TOKEN is not configured on the server. Backup remains safely queued locally until configured.',
+            'TELEGRAM_BOT_TOKEN is not configured on the server. Add TELEGRAM_BOT_TOKEN to server environment secrets to send backups to Telegram.',
         });
         return;
       }
@@ -321,14 +332,21 @@ export function createApp(): express.Express {
         return;
       }
 
-      const caption = [
+      const schoolName =
+        sanitizeCaptionLine(req.body?.schoolName, 120) || 'ScholarLedger Public School';
+      const backupPassword = sanitizeCaptionLine(req.body?.backupPassword, 128);
+
+      const captionLines = [
         'School Fee Management Backup',
         '',
+        `School Name: ${schoolName}`,
+        ...(backupPassword ? [`Backup Password: ${backupPassword}`] : []),
         `Backup Date: ${backupDate}`,
         `Backup Time: ${backupTime}`,
         `Backup Type: ${backupType}`,
         'Database Status: Successful',
-      ].join('\n');
+      ];
+      const caption = captionLines.join('\n');
 
       try {
         const tgForm = new FormData();
@@ -356,7 +374,8 @@ export function createApp(): express.Express {
           res.status(502).json({
             ok: false,
             error: redactSecret(
-              tgJson.description || `Telegram API did not confirm delivery (HTTP ${tgRes.status}).`
+              tgJson.description || `Telegram API did not confirm delivery (HTTP ${tgRes.status}).`,
+              backupPassword
             ),
           });
           return;
@@ -369,7 +388,7 @@ export function createApp(): express.Express {
         });
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Failed to connect to Telegram Bot API.';
-        res.status(502).json({ ok: false, error: redactSecret(msg) });
+        res.status(502).json({ ok: false, error: redactSecret(msg, backupPassword) });
       }
     }
   );

@@ -30,12 +30,9 @@ import {
   type StudentInput,
 } from './db';
 
-async function triggerAutoBackup(action: string): Promise<void> {
-  // Enqueue onto serialized backup chain so rapid changes are never lost
-  await backupManager.enqueueBackup({
-    backupType: 'Automatic',
-    triggerAction: action,
-  });
+function triggerAutoBackup(action: string): void {
+  // Immediately snapshot the complete database and send to Telegram in the background
+  backupManager.triggerBackgroundBackup(action);
 }
 
 export async function createClassAndBackup(input: {

@@ -8,10 +8,9 @@ import {
   Lock,
   RefreshCw,
   RotateCcw,
+  Send,
   ShieldCheck,
   Upload,
-  Wifi,
-  WifiOff,
 } from 'lucide-react';
 import type { AppSettings, BackupQueueItem, NavigationTab, RestorePreview } from '../types/school';
 import type { BackupStateSnapshot } from '../lib/backupManager';
@@ -64,7 +63,7 @@ export function BackupRestoreView({
       await onCreateManualBackup();
       setActionMessage({
         type: 'success',
-        text: 'Encrypted ZIP backup created and added to the Telegram upload queue.',
+        text: 'Full encrypted ZIP backup created and sent directly to Telegram.',
       });
     } catch (err: unknown) {
       setActionMessage({
@@ -166,8 +165,8 @@ export function BackupRestoreView({
         <div>
           <h1 className="text-xl font-bold text-slate-900">Backup & Restore</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Automatic AES-256-GCM encrypted ZIP snapshots queued offline and delivered to your
-            private Telegram bot.
+            Every change automatically creates a full AES-256-GCM encrypted ZIP backup and sends it
+            straight to your private Telegram bot in the background.
           </p>
         </div>
 
@@ -179,7 +178,7 @@ export function BackupRestoreView({
             className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
           >
             <RefreshCw className={`w-4 h-4 ${retrying ? 'animate-spin' : ''}`} />
-            Sync Pending Uploads
+            Retry Failed Uploads
           </button>
           <button
             type="button"
@@ -192,7 +191,7 @@ export function BackupRestoreView({
             ) : (
               <Lock className="w-4 h-4" />
             )}
-            Create Backup Now
+            Send Full Backup Now
           </button>
         </div>
       </div>
@@ -229,25 +228,19 @@ export function BackupRestoreView({
             <span>{backupState?.overallStatus || 'Backup Pending'}</span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            {backupState?.online ? (
-              <span className="inline-flex items-center gap-1 text-emerald-700">
-                <Wifi className="w-3.5 h-3.5" /> Network online
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-amber-700">
-                <WifiOff className="w-3.5 h-3.5" /> Offline mode (queue active)
-              </span>
-            )}
+            <span className="inline-flex items-center gap-1 text-emerald-700">
+              <Send className="w-3.5 h-3.5" /> Instant Telegram auto-backup
+            </span>
           </p>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Pending & Failed Queue</p>
+          <p className="text-xs font-medium text-slate-500">Failed / Retrying</p>
           <p className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-2">
-            {(backupState?.pendingCount ?? 0) + (backupState?.failedCount ?? 0)}
+            {backupState?.failedCount ?? 0}
           </p>
           <p className="text-xs text-slate-500 mt-1 font-mono tabular-nums">
-            {backupState?.pendingCount ?? 0} pending · {backupState?.failedCount ?? 0} failed
+            {backupState?.uploadingCount ?? 0} uploading · {backupState?.failedCount ?? 0} failed
           </p>
         </div>
 
@@ -258,7 +251,7 @@ export function BackupRestoreView({
               ? 'Bot Token Configured'
               : backupState?.telegramConfigured === false
                 ? 'Bot Token Not Set'
-                : 'Offline / Checking'}
+                : 'Checking server...'}
           </p>
           <p className="text-xs text-slate-500 mt-1 font-mono">
             Chat ID: {settings.telegramChatId || '8234089146'}
@@ -413,22 +406,22 @@ export function BackupRestoreView({
         )}
       </section>
 
-      {/* Local Backup Queue Table */}
+      {/* Encrypted Backup History Table */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200">
           <h2 className="text-base font-semibold text-slate-900">
-            Encrypted Backup Queue & Local Snapshots ({queue.length})
+            Automatic Telegram Backup History ({queue.length})
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Every change generates an encrypted snapshot saved in IndexedDB. Failed or offline
-            backups remain safely queued until Telegram confirms delivery.
+            Every change creates a complete encrypted database backup and sends it directly to
+            Telegram. You can also download or restore any snapshot below.
           </p>
         </div>
 
         {queue.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500">
-            No encrypted backups created yet. Set your backup password in Settings and make a change
-            or click &ldquo;Create Backup Now&rdquo;.
+            No encrypted backups created yet. Set your backup password in Settings and make any
+            change or click &ldquo;Send Full Backup Now&rdquo;.
           </div>
         ) : (
           <div className="overflow-x-auto">

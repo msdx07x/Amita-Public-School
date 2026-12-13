@@ -49,7 +49,19 @@ export function formatLocalTime(date: Date = new Date()): string {
 let lastFilenameStamp = '';
 let filenameSequence = 0;
 
-export function buildBackupFilename(date: Date = new Date()): {
+export function sanitizeSchoolSlug(schoolName?: string): string {
+  if (!schoolName) return '';
+  return schoolName
+    .trim()
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 40);
+}
+
+export function buildBackupFilename(
+  date: Date = new Date(),
+  schoolName?: string
+): {
   filename: string;
   backupDate: string;
   backupTime: string;
@@ -68,9 +80,11 @@ export function buildBackupFilename(date: Date = new Date()): {
     filenameSequence = 0;
   }
 
+  const slug = sanitizeSchoolSlug(schoolName);
+  const schoolSegment = slug ? `${slug}_` : '';
   const suffix = filenameSequence > 0 ? `_${pad2(filenameSequence)}` : '';
   return {
-    filename: `SchoolBackup_${stamp}${suffix}.zip.enc`,
+    filename: `SchoolBackup_${schoolSegment}${stamp}${suffix}.zip.enc`,
     backupDate,
     backupTime,
   };
@@ -142,9 +156,7 @@ export interface BrowserCapabilities {
   indexedDB: boolean;
   webCrypto: boolean;
   softwareCryptoFallback: boolean;
-  serviceWorker: boolean;
   persistentStorage: boolean;
-  online: boolean;
 }
 
 export function detectBrowserCapabilities(): BrowserCapabilities {
@@ -157,9 +169,7 @@ export function detectBrowserCapabilities(): BrowserCapabilities {
     indexedDB: typeof globalThis !== 'undefined' && 'indexedDB' in globalThis && Boolean(globalThis.indexedDB),
     webCrypto: hasCryptoSubtle,
     softwareCryptoFallback: true,
-    serviceWorker: hasWindow && 'serviceWorker' in navigator,
     persistentStorage: hasWindow && Boolean(navigator.storage && typeof navigator.storage.persist === 'function'),
-    online: typeof navigator !== 'undefined' ? navigator.onLine : true,
   };
 }
 

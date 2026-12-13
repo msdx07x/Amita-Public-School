@@ -111,7 +111,7 @@ export function DashboardView({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="min-w-0 space-y-2">
             <p className="text-xs font-medium text-teal-300/90 tracking-wide">
-              Academic Session {settings.academicYear} · Offline IndexedDB Ledger
+              Academic Session {settings.academicYear} · Instant Telegram Auto-Backup
             </p>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight school-name-highlight leading-tight">
               {settings.schoolName}
@@ -486,9 +486,9 @@ export function DashboardView({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-600">Queued / Failed</span>
+                <span className="text-slate-600">Uploading / Failed</span>
                 <span className="font-mono tabular-nums text-slate-900">
-                  {backupState?.pendingCount ?? 0} pending · {backupState?.failedCount ?? 0} failed
+                  {backupState?.uploadingCount ?? 0} uploading · {backupState?.failedCount ?? 0} failed
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -501,10 +501,10 @@ export function DashboardView({
               </div>
             </div>
 
-            {((backupState?.pendingCount ?? 0) > 0 || (backupState?.failedCount ?? 0) > 0) && (
+            {(backupState?.failedCount ?? 0) > 0 && (
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
                 <p className="text-xs text-slate-500 truncate">
-                  {backupState?.lastError || 'Pending local backups will auto-upload when online.'}
+                  {backupState?.lastError || 'Last Telegram upload failed. Tap Retry to resend.'}
                 </p>
                 <button
                   type="button"

@@ -1,4 +1,4 @@
-# ScholarLedger — Offline School Fee Management Setup & Testing Guide
+# ScholarLedger — School Fee Management Setup & Testing Guide
 
 ## 1. Quick Setup Instructions
 
@@ -41,8 +41,8 @@
 - **Snapshot Consistency**: Every backup reads `classes`, `students`, `feeStructures`, `payments`, and `settings` inside a single read-only IndexedDB transaction.
 - **ZIP + Integrity**: `database.json` and `manifest.json` (including SHA-256 checksum and record counts) are compressed with DEFLATE into a ZIP archive.
 - **Encryption**: AES-256-GCM with PBKDF2-HMAC-SHA256 (100,000 iterations), random 16-byte salt, random 12-byte IV, and authenticated header AAD (`SFMB` v1). Uses native Web Crypto API when available and seamlessly falls back to pure-JS `@noble/ciphers` + `@noble/hashes` for Windows 7/8 or plain-HTTP LAN compatibility.
-- **Offline Queue**: Encrypted `.zip.enc` payloads persist in IndexedDB (`backupQueue`) and automatically upload in chronological order when connectivity returns, with exponential backoff retries. Failed uploads are never marked successful.
-- **Atomic Restore**: Validates AES-256-GCM auth tag, ZIP structure, SHA-256 checksum, and schema integrity, creates a mandatory **Pre-Restore Safety Backup**, and replaces all stores inside a single atomic IndexedDB `readwrite` transaction.
+- **Instant Automatic Telegram Backup**: Every single data-changing operation (add/edit/delete class, add/edit/transfer student, update fee structure, collect fee, update settings, restore) immediately generates a full AES-256-GCM encrypted ZIP backup of the entire database and sends it directly to Telegram in the background. Failed uploads are never marked successful and can be retried from Backup & Restore.
+- **Atomic Restore**: Validates AES-256-GCM auth tag, ZIP structure, SHA-256 checksum, and schema integrity, creates a mandatory **Pre-Restore Safety Backup**, replaces all stores inside a single atomic IndexedDB `readwrite` transaction, and immediately sends a fresh post-restore backup to Telegram.
 
 ## 3. Running Automated Tests
 

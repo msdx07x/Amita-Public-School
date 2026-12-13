@@ -193,7 +193,7 @@ export function SettingsView({
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Asked every time someone collects a fee payment so no unauthorized person can add
-                money records. Stored offline using salted PBKDF2-SHA256 hashing.
+                money records. Protected using salted PBKDF2-SHA256 hashing.
               </p>
             </div>
           </div>
@@ -451,7 +451,7 @@ export function SettingsView({
                         TELEGRAM_BOT_TOKEN is not set on the server yet
                       </span>
                     ) : (
-                      <span className="text-slate-500">Offline / waiting for server</span>
+                      <span className="text-slate-500">Checking server status...</span>
                     )}
                   </p>
                 </div>
@@ -497,11 +497,11 @@ export function SettingsView({
         </div>
       </form>
 
-      {/* Offline & Windows Compatibility Diagnostics */}
+      {/* Storage & Device Compatibility Diagnostics */}
       <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4">
         <div>
           <h2 className="text-base font-semibold text-slate-900">
-            Offline Storage & Device Compatibility
+            Storage & Device Compatibility
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Runtime verification for PC (Windows 7–11) and Mobile browsers.
@@ -524,13 +524,14 @@ export function SettingsView({
             </span>
           </div>
           <div className="flex items-center justify-between py-2.5 px-3.5 bg-slate-50 rounded-lg">
-            <span className="text-slate-600">Offline Shell Cache (Service Worker)</span>
-            <span className="font-medium text-slate-800">
-              {capabilities.serviceWorker ? 'Supported' : 'Standard Browser Cache'}
+            <span className="text-slate-600">Automatic Telegram Backup</span>
+            <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Instant on every change
             </span>
           </div>
           <div className="flex items-center justify-between py-2.5 px-3.5 bg-slate-50 rounded-lg">
-            <span className="text-slate-600">Offline PDF Export Engine</span>
+            <span className="text-slate-600">PDF Statement Engine</span>
             <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
               <CheckCircle2 className="w-3.5 h-3.5" />
               jsPDF Ready

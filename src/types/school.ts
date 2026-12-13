@@ -120,6 +120,7 @@ export type BackupOverallStatus =
 export interface BackupQueueItem {
   id: string;
   filename: string;
+  schoolName?: string;
   backupType: 'Automatic' | 'Manual' | 'Pre-Restore Safety';
   triggerAction: string;
   backupDate: string;

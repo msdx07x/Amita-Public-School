@@ -92,13 +92,17 @@ test('2. Full IndexedDB CRUD, unique constraints, immutable payments, fee recalc
     autoBackupEnabled: true,
   });
 
-  // Simulate offline / failing Telegram first to verify offline queueing & never marking failed as successful
+  // First verify immediate direct Telegram upload attempts when Telegram temporarily fails (never falsely marks uploaded)
   let shouldSucceed = false;
   let uploadCalls = 0;
-  backupManager.setUploaderForTests(async () => {
+  let lastUploadedSchoolName = '';
+  let lastUploadedPassword = '';
+  backupManager.setUploaderForTests(async (item, _chatId, backupPassword) => {
     uploadCalls += 1;
+    lastUploadedSchoolName = item.schoolName || '';
+    lastUploadedPassword = backupPassword || '';
     if (!shouldSucceed) {
-      return { ok: false, error: 'Simulated network offline' };
+      return { ok: false, error: 'Simulated temporary Telegram error' };
     }
     return { ok: true, messageId: 1000 + uploadCalls };
   });
@@ -223,21 +227,40 @@ test('2. Full IndexedDB CRUD, unique constraints, immutable payments, fee recalc
   const delRes = await deleteClassAndBackup(c1.id);
   assert.equal(delRes.deletedClassName, 'Class 1A');
 
-  // Verify automatic backups were created and NONE were falsely marked uploaded while offline
-  const queueBeforeOnline = await listBackupQueue();
-  assert.ok(queueBeforeOnline.length >= 9, `Expected >= 9 queued backups, got ${queueBeforeOnline.length}`);
+  // Wait for immediate background backup chain to finish all triggered uploads
+  await backupManager.waitForIdle();
+
+  // Verify every single mutation triggered an immediate full backup & direct upload attempt,
+  // and NONE were falsely marked uploaded while Telegram returned errors
+  assert.ok(uploadCalls >= 9, `Expected >= 9 immediate Telegram upload attempts, got ${uploadCalls}`);
+  const backupsAfterFailures = await listBackupQueue();
+  assert.ok(backupsAfterFailures.length >= 9, `Expected >= 9 backups, got ${backupsAfterFailures.length}`);
   assert.equal(
-    queueBeforeOnline.filter((b) => b.status === 'uploaded').length,
+    backupsAfterFailures.filter((b) => b.status === 'uploaded').length,
     0,
     'Failed uploads must never be marked uploaded'
   );
 
-  // Now internet returns -> retry queue -> all pending/failed backups confirm uploaded!
+  // Now Telegram succeeds -> retry delivers all previously failed backups cleanly
   shouldSucceed = true;
-  await backupManager.processUploadQueue({ forceRetryFailed: true });
+  await backupManager.retryFailedUploads();
 
-  const queueAfterOnline = await listBackupQueue();
-  assert.ok(queueAfterOnline.every((b) => b.status === 'uploaded' && typeof b.telegramMessageId === 'number'));
+  const backupsAfterRetry = await listBackupQueue();
+  assert.ok(backupsAfterRetry.every((b) => b.status === 'uploaded' && typeof b.telegramMessageId === 'number'));
+
+  // And any subsequent single change IMMEDIATELY uploads straight to Telegram in background!
+  const callsBeforeNextChange = uploadCalls;
+  await editClassAndBackup(c2.id, { name: 'Class 2B', sections: ['A', 'B'] });
+  await backupManager.waitForIdle();
+  assert.equal(uploadCalls, callsBeforeNextChange + 1, 'Change must immediately trigger Telegram upload');
+  const latestQueue = await listBackupQueue();
+  assert.equal(latestQueue[0].status, 'uploaded');
+  assert.equal(lastUploadedSchoolName, 'Verification High School');
+  assert.equal(lastUploadedPassword, 'TestBackupPass!99');
+  assert.ok(
+    latestQueue[0].filename.startsWith('SchoolBackup_Verification_High_School_'),
+    `Expected school name in backup filename, got ${latestQueue[0].filename}`
+  );
 
   const logs = await listBackupLogs();
   assert.ok(logs.length > 0);
@@ -288,6 +311,7 @@ test('3. Encrypted ZIP snapshot validation, atomic restore & mandatory pre-resto
     'Pre-Restore Safety Backup must exist'
   );
 
+  await backupManager.waitForIdle();
   backupManager.setUploaderForTests(null);
 });
 
@@ -391,9 +415,11 @@ test('4. Express Backend Telegram Proxy security, authorization, validation & de
     formValid.append(
       'backup',
       new Blob([validEncrypted.slice()]),
-      'SchoolBackup_2026-12-13_21-30-00.zip.enc'
+      'SchoolBackup_St_Xavier_School_2026-12-13_21-30-00.zip.enc'
     );
-    formValid.append('filename', 'SchoolBackup_2026-12-13_21-30-00.zip.enc');
+    formValid.append('filename', 'SchoolBackup_St_Xavier_School_2026-12-13_21-30-00.zip.enc');
+    formValid.append('schoolName', 'St. Xavier Public School');
+    formValid.append('backupPassword', 'MySchoolPass#2026');
     formValid.append('backupDate', '2026-12-13');
     formValid.append('backupTime', '21:30:00');
     formValid.append('backupType', 'Automatic');
@@ -411,6 +437,8 @@ test('4. Express Backend Telegram Proxy security, authorization, validation & de
     assert.equal(capturedChatId, '8234089146');
     assert.ok(capturedUrl.endsWith('/sendDocument'));
     assert.ok(capturedCaption.includes('School Fee Management Backup'));
+    assert.ok(capturedCaption.includes('School Name: St. Xavier Public School'));
+    assert.ok(capturedCaption.includes('Backup Password: MySchoolPass#2026'));
     assert.ok(capturedCaption.includes('Backup Date: 2026-12-13'));
     assert.ok(capturedCaption.includes('Backup Time: 21:30:00'));
     assert.ok(capturedCaption.includes('Backup Type: Automatic'));
@@ -539,5 +567,6 @@ test('5. Class 1-12 default seeding, Fee Collection Password enforcement & Stude
   const headerText = new TextDecoder().decode(new Uint8Array(pdfOutput).slice(0, 5));
   assert.equal(headerText, '%PDF-');
   assert.ok(pdfOutput.byteLength > 1500, 'Generated PDF should contain structured statement content');
+  await backupManager.waitForIdle();
 });
 
