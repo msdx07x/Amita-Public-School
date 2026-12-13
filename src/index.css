@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Consolas", "Courier New", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #0f172a;
+    background-color: #f4f6fa;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Executive cinematic dark banner with subtle directional ambient illumination */
+.cinematic-banner {
+  background:
+    radial-gradient(620px circle at 88% -10%, rgba(20, 184, 166, 0.22), transparent 55%),
+    radial-gradient(480px circle at 10% 110%, rgba(56, 189, 248, 0.14), transparent 55%),
+    linear-gradient(135deg, #0b1220 0%, #111c33 55%, #0f1b2e 100%);
+}
+
+/* Luminous highlighted brand / school title on dark surfaces */
+.school-name-highlight {
+  background: linear-gradient(100deg, #ffffff 0%, #ccfbf1 58%, #5eead4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Crisp highlighted student name accent on light surfaces */
+.student-name-highlight {
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

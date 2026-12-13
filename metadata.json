@@ -1,0 +1,8 @@
+{
+  "name": "ScholarLedger — Offline School Fee Management",
+  "description": "Offline-first school fee management web application with IndexedDB storage, AES-256-GCM encrypted ZIP snapshots, automatic Telegram backup queue, and atomic database restore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
