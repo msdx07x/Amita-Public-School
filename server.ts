@@ -83,15 +83,42 @@ function verifyAppToken(token: string): boolean {
   }
 }
 
+function normalizeHost(raw: string): string {
+  return raw.trim().toLowerCase().replace(/:(80|443)$/, '');
+}
+
+function getAllowedHosts(req: Request): Set<string> {
+  const allowed = new Set<string>();
+  const addRaw = (val: string | string[] | undefined) => {
+    if (!val) return;
+    const str = Array.isArray(val) ? val[0] : val;
+    const first = str.split(',')[0].trim();
+    if (first) allowed.add(normalizeHost(first));
+  };
+
+  addRaw(req.headers['x-forwarded-host']);
+  addRaw(req.headers.host);
+
+  const appUrl = (process.env.APP_URL || '').trim();
+  if (appUrl) {
+    try {
+      allowed.add(normalizeHost(new URL(appUrl).host));
+    } catch {
+      // Ignore invalid APP_URL
+    }
+  }
+  return allowed;
+}
+
 function isSameOriginRequest(req: Request): boolean {
-  const hostHeader = (req.headers['x-forwarded-host'] || req.headers.host || '').toString().split(',')[0].trim();
+  const allowedHosts = getAllowedHosts(req);
   const origin = (req.headers.origin || '').toString().trim();
   const referer = (req.headers.referer || '').toString().trim();
 
   if (origin) {
     try {
       const parsed = new URL(origin);
-      if (hostHeader && parsed.host === hostHeader) return true;
+      if (allowedHosts.has(normalizeHost(parsed.host))) return true;
     } catch {
       return false;
     }
@@ -101,7 +128,7 @@ function isSameOriginRequest(req: Request): boolean {
   if (referer) {
     try {
       const parsed = new URL(referer);
-      if (hostHeader && parsed.host === hostHeader) return true;
+      if (allowedHosts.has(normalizeHost(parsed.host))) return true;
     } catch {
       return false;
     }
@@ -408,7 +435,13 @@ export function createApp(): express.Express {
 
 async function startServer(): Promise<void> {
   const app = createApp();
-  const isProd = process.env.NODE_ENV === 'production';
+  const hasDevFlag = process.argv.includes('--dev');
+  const distDir = path.resolve(__dirname, 'dist');
+  const hasBuiltDist = fs.existsSync(path.join(distDir, 'index.html'));
+  const isProd =
+    !hasDevFlag &&
+    (process.env.NODE_ENV === 'production' ||
+      (process.env.NODE_ENV !== 'development' && hasBuiltDist));
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
@@ -418,7 +451,6 @@ async function startServer(): Promise<void> {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
       const indexFile = path.join(distDir, 'index.html');
@@ -431,13 +463,25 @@ async function startServer(): Promise<void> {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`ScholarLedger server listening on http://0.0.0.0:${PORT}`);
+    console.log(
+      `ScholarLedger server (${isProd ? 'production' : 'dev'}) listening on http://0.0.0.0:${PORT}`
+    );
   });
 }
 
 // Start only when executed directly (not imported by automated tests)
-const isEntrypoint =
-  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+const isEntrypoint = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    const argvPath = fs.realpathSync(path.resolve(process.argv[1]));
+    const selfPath = fs.realpathSync(path.resolve(__filename));
+    return process.platform === 'win32'
+      ? argvPath.toLowerCase() === selfPath.toLowerCase()
+      : argvPath === selfPath;
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(__filename);
+  }
+})();
 if (isEntrypoint) {
   void startServer();
 }

@@ -247,11 +247,13 @@ export function BackupRestoreView({
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <p className="text-xs font-medium text-slate-500">Telegram Proxy</p>
           <p className="text-base font-semibold text-slate-900 mt-2">
-            {backupState?.telegramConfigured === true
-              ? 'Bot Token Configured'
-              : backupState?.telegramConfigured === false
-                ? 'Bot Token Not Set'
-                : 'Checking server...'}
+            {backupState?.backendReachable === false
+              ? 'Backend Server Not Running'
+              : backupState?.telegramConfigured === true
+                ? 'Bot Token Configured'
+                : backupState?.telegramConfigured === false
+                  ? 'Bot Token Not Set'
+                  : 'Checking server...'}
           </p>
           <p className="text-xs text-slate-500 mt-1 font-mono">
             Chat ID: {settings.telegramChatId || '8234089146'}

@@ -27,6 +27,7 @@ export interface BackupStateSnapshot {
   lastBackupFilename?: string;
   lastError?: string;
   telegramConfigured: boolean | null;
+  backendReachable: boolean | null;
   queue: BackupQueueItem[];
   logs: BackupLogEntry[];
 }
@@ -104,6 +105,7 @@ class BackupManager {
   private backupChain: Promise<void> = Promise.resolve();
   private cachedAuthToken: { token: string; expiresAt: number } | null = null;
   private telegramConfigured: boolean | null = null;
+  private backendReachable: boolean | null = null;
   private customUploader: BackupUploader | null = null;
   private initialized = false;
 
@@ -134,6 +136,7 @@ class BackupManager {
     return {
       ...summary,
       telegramConfigured: this.telegramConfigured,
+      backendReachable: this.backendReachable,
       queue,
       logs,
     };
@@ -162,14 +165,32 @@ class BackupManager {
         'X-Requested-With': 'ScholarLedger',
       },
     });
+    const contentType = res.headers.get('content-type') || '';
     if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      throw new Error(errText || `Failed to authorize backup request (HTTP ${res.status}).`);
+      if (res.status === 404 || res.status === 405 || !contentType.includes('application/json')) {
+        this.backendReachable = false;
+        void this.notifyListeners();
+        throw new Error(
+          'Backend server (/api/telegram/*) is not running on this host. Deploy on a Node.js host (Render, Railway, Cloud Run, or local PC via npm start) — static GitHub Pages cannot run the Telegram proxy.'
+        );
+      }
+      const errData = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(
+        errData.error || `Failed to authorize backup request (HTTP ${res.status}).`
+      );
     }
-    const data = (await res.json()) as { token?: string; expiresInMs?: number };
+    const data = (await res.json().catch(() => ({}))) as {
+      token?: string;
+      expiresInMs?: number;
+    };
     if (!data.token) {
-      throw new Error('Server did not return a valid backup authorization token.');
+      this.backendReachable = false;
+      void this.notifyListeners();
+      throw new Error(
+        'Backend server did not return a valid authorization token. Make sure server.ts is running.'
+      );
     }
+    this.backendReachable = true;
     this.cachedAuthToken = {
       token: data.token,
       expiresAt: now + (data.expiresInMs || 5 * 60_000),
@@ -185,12 +206,20 @@ class BackupManager {
       const res = await fetch('/api/telegram/status', {
         headers: { 'X-Requested-With': 'ScholarLedger' },
       });
-      if (!res.ok) return null;
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        this.backendReachable = false;
+        void this.notifyListeners();
+        return null;
+      }
       const data = (await res.json()) as { configured: boolean; defaultChatId: string };
+      this.backendReachable = true;
       this.telegramConfigured = Boolean(data.configured);
       void this.notifyListeners();
       return data;
     } catch {
+      this.backendReachable = false;
+      void this.notifyListeners();
       return null;
     }
   }

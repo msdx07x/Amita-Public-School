@@ -18,21 +18,27 @@
    - Never place `TELEGRAM_BOT_TOKEN` in any frontend file or `VITE_` variable.
    - Open your Telegram bot chat and send `/start` once so Telegram allows the bot to deliver encrypted backups to Chat ID `8234089146`.
 
-3. **Run the application**
+3. **Run locally (Windows 7–11, macOS, Linux — Node.js 22+)**
    - Development:
      ```bash
      npm run dev
      ```
-   - Production build & start:
+   - Production build & start (works identically on Windows CMD/PowerShell and Linux/macOS):
      ```bash
      npm run build
      npm start
      ```
-   Open `http://localhost:3000` in Chrome, Edge, or Firefox on Windows 7, 8, 8.1, 10, or 11.
+   Open `http://localhost:3000` in Chrome, Edge, or Firefox.
 
-4. **First-time In-App Configuration**
+4. **Deploy from GitHub (Render / Railway / Cloud Run)**
+   > Important: Do **not** deploy to static GitHub Pages — Telegram backups require the Node.js backend (`server.ts`) so `TELEGRAM_BOT_TOKEN` stays secret on the server.
+   - **Render (Recommended Free Node.js Hosting)**: Push this repo to GitHub -> on Render.com click **New + -> Blueprint** -> select your GitHub repo (`render.yaml` is already included) -> enter your `TELEGRAM_BOT_TOKEN` -> Deploy.
+   - **Railway**: Connect your GitHub repo (`Procfile` and Node 22 engine are already configured) -> add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID=8234089146` in Variables -> Deploy.
+
+5. **First-time In-App Configuration**
    - Open **Settings**.
-   - Enter a **Backup Encryption Password** (used for client-side AES-256-GCM encryption). Keep a safe copy of this password—you need it to restore backups.
+   - Set a **Fee Collection Security Password** (asked before recording every payment).
+   - Enter a **Backup Encryption Password** (used for AES-256-GCM encryption and included in your private Telegram backup caption along with School Name).
    - Verify **Telegram Chat ID** (`8234089146`) and click **Test Telegram Connection** to confirm real delivery from your server.
 
 ## 2. Backup Format & Security Architecture

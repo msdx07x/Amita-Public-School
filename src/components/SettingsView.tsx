@@ -442,7 +442,11 @@ export function SettingsView({
                   </p>
                   <p className="text-xs mt-1.5 font-medium">
                     Server Status:{' '}
-                    {backupState?.telegramConfigured === true ? (
+                    {backupState?.backendReachable === false ? (
+                      <span className="text-red-700">
+                        Backend server not reachable (deploy on a Node.js host like Render/Railway/Cloud Run, not static GitHub Pages)
+                      </span>
+                    ) : backupState?.telegramConfigured === true ? (
                       <span className="text-emerald-700">
                         TELEGRAM_BOT_TOKEN is configured on the server
                       </span>
